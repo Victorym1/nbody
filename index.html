@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>N-Body Gravity Simulation</title>
+  <style>
+    body { margin: 0; background: #000; overflow: hidden; }
+    canvas { display: block; }
+    .controls { position: absolute; top: 10px; left: 10px; background: rgba(0,0,0,0.7); padding: 10px; border-radius: 8px; color: white; font-family: Arial; }
+    button, input { margin: 5px; }
+  </style>
+</head>
+<body>
+  <div class="controls">
+    <button onclick="reset()">Reset</button>
+    <button onclick="togglePause()">Pause/Resume</button>
+    <label>N: <input type="range" id="n" min="5" max="50" value="10"></label>
+  </div>
+  <canvas id="canvas"></canvas>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    let bodies = [], G = 500, dt = 0.1, paused = false;
+
+    class Body {
+      constructor(x, y, vx, vy, mass, color) {
+        this.x = x; this.y = y; this.vx = vx; this.vy = vy;
+        this.mass = mass; this.color = color;
+        this.radius = Math.sqrt(mass) * 2;
+      }
+      update(forces) {
+        this.vx += forces.fx * dt / this.mass;
+        this.vy += forces.fy * dt / this.mass;
+        this.x += this.vx * dt;
+        this.y += this.vy * dt;
+      }
+      draw() {
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.radius, 0, Math.PI*2);
+        ctx.fillStyle = this.color;
+        ctx.fill();
+      }
+    }
+
+    function init() {
+      bodies = [];
+      const n = document.getElementById('n').value;
+      for (let i = 0; i < n; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const dist = Math.random() * 200 + 100;
+        const speed = Math.sqrt(G * 1000 / dist) * (0.8 + Math.random() * 0.4);
+        bodies.push(new Body(
+          canvas.width/2 + dist * Math.cos(angle),
+          canvas.height/2 + dist * Math.sin(angle),
+          -speed * Math.sin(angle),
+          speed * Math.cos(angle),
+          10 + Math.random() * 40,
+          `hsl(${Math.random()*360}, 100%, 70%)`
+        ));
+      }
+      // Центральное тело
+      bodies.push(new Body(canvas.width/2, canvas.height/2, 0, 0, 1000, '#ffff00'));
+    }
+
+    function computeForces() {
+      const forces = bodies.map(() => ({fx: 0, fy: 0}));
+      for (let i = 0; i < bodies.length; i++) {
+        for (let j = 0; j < bodies.length; j++) {
+          if (i === j) continue;
+          const dx = bodies[j].x - bodies[i].x;
+          const dy = bodies[j].y - bodies[i].y;
+          const dist = Math.hypot(dx, dy) || 1;
+          const force = G * bodies[i].mass * bodies[j].mass / (dist * dist);
+          forces[i].fx += force * dx / dist;
+          forces[i].fy += force * dy / dist;
+        }
+      }
+      return forces;
+    }
+
+    function animate() {
+      if (!paused) {
+        ctx.fillStyle = 'rgba(0,0,0,0.05)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        const forces = computeForces();
+        bodies.forEach((b, i) => {
+          b.update(forces[i]);
+          b.draw();
+        });
+      }
+      requestAnimationFrame(animate);
+    }
+
+    function reset() { init(); }
+    function togglePause() { paused = !paused; }
+
+    document.getElementById('n').addEventListener('input', init);
+
+    init();
+    animate();
+  </script>
+</body>
+</html>
